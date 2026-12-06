@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ReclaimChain | Ledger & Public Lookup</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/ethers/6.13.4/ethers.umd.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>body { font-family: 'Inter', sans-serif; }</style>
+</head>
+<body class="bg-slate-50 text-slate-900 min-h-screen flex flex-col">
+
+  <!-- Top Navigation -->
+  <header class="bg-white/90 backdrop-blur border-b border-slate-200 sticky top-0 z-40">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
+      <a href="index.html" class="flex items-center gap-2.5">
+        <div class="w-8 h-8 rounded-lg bg-indigo-600 flex items-center justify-center text-white font-bold">R</div>
+        <span class="font-bold text-lg tracking-tight">Reclaim<span class="text-indigo-600">Chain</span></span>
+      </a>
+
+      <nav class="hidden md:flex items-center gap-1 text-sm font-medium">
+        <a href="index.html" class="px-3 py-2 rounded-lg bg-indigo-50 text-indigo-700 font-semibold">Ledger & Lookup</a>
+        <a href="report.html" class="px-3 py-2 rounded-lg text-slate-600 hover:bg-slate-100">Report Lost</a>
+        <a href="claim.html" class="px-3 py-2 rounded-lg text-slate-600 hover:bg-slate-100">My Items & Claim</a>
+        <a href="admin.html" class="px-3 py-2 rounded-lg text-slate-600 hover:bg-slate-100">Admin Desk</a>
+      </nav>
+
+      <div class="flex items-center gap-3">
+        <div id="roleBadge" class="hidden"></div>
+        <button onclick="connectWallet()" class="bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold px-4 py-2 rounded-lg shadow-sm transition">
+          <span id="walletBtnText">Connect Wallet</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Hero + Metrics -->
+  <section class="bg-gradient-to-r from-indigo-900 via-indigo-800 to-slate-900 text-white py-8 px-4 sm:px-6">
+    <div class="max-w-7xl mx-auto flex flex-col md:flex-row md:items-center md:justify-between gap-6">
+      <div class="max-w-xl">
+        <h1 class="text-2xl sm:text-3xl font-bold">Decentralized Lost & Found Registry</h1>
+        <p class="text-indigo-200 text-sm mt-1.5">
+          Select a stage in the sidebar to inspect Lost, Found, or Received property on-chain.
+        </p>
+        <div class="flex flex-wrap gap-3 mt-4">
+          <a href="report.html" class="bg-white text-indigo-900 hover:bg-indigo-50 text-xs font-bold px-4 py-2 rounded-lg shadow-sm transition">+ Report Lost Item</a>
+          <a href="claim.html" class="bg-indigo-700/70 hover:bg-indigo-700 text-white border border-indigo-500/50 text-xs font-bold px-4 py-2 rounded-lg transition">My Items & Claim →</a>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-3 gap-3 shrink-0">
+        <div class="bg-white/10 border border-white/15 rounded-xl p-3 text-center min-w-[92px]">
+          <div id="statLost" class="text-2xl font-bold text-amber-300">0</div>
+          <div class="text-xs text-indigo-200">Lost</div>
+        </div>
+        <div class="bg-white/10 border border-white/15 rounded-xl p-3 text-center min-w-[92px]">
+          <div id="statFound" class="text-2xl font-bold text-sky-300">0</div>
+          <div class="text-xs text-indigo-200">Found</div>
+        </div>
+        <div class="bg-white/10 border border-white/15 rounded-xl p-3 text-center min-w-[92px]">
+          <div id="statReceived" class="text-2xl font-bold text-emerald-300">0</div>
+          <div class="text-xs text-indigo-200">Received</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Main Content with Left Sidebar -->
+  <main class="max-w-7xl w-full mx-auto px-4 sm:px-6 py-8 flex-1 space-y-6">
+
+    <!-- Quick Public Item Lookup Card -->
+    <section class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+      <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div>
+          <h2 class="text-sm font-bold text-slate-900">Instant Item Status Audit</h2>
+          <p class="text-xs text-slate-500">Enter a tracking ID to inspect its photo, owner, finder, and current custody stage.</p>
+        </div>
+        <div class="flex gap-2 w-full md:w-auto">
+          <input id="lookupItemId" type="number" placeholder="Enter Item ID (e.g. 101)" class="w-full md:w-56 rounded-lg border border-slate-300 px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          <button onclick="checkStatus()" class="bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold px-4 py-2 rounded-lg shrink-0 transition">Search</button>
+        </div>
+      </div>
+
+      <div id="lookupResult" class="hidden mt-4 pt-4 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-4 gap-4 text-xs items-center">
+        <div>
+          <span class="text-slate-400 block">Item & Status</span>
+          <div class="mt-1 flex items-center gap-2">
+            <span id="resTitle" class="font-bold text-sm text-slate-900">#101</span>
+            <span id="resStatusBadge"></span>
+          </div>
+        </div>
+        <div>
+          <span class="text-slate-400 block">Item Details</span>
+          <div id="resDescWrap" class="mt-1 flex items-center gap-2.5"></div>
+        </div>
+        <div>
+          <span class="text-slate-400 block">Reported Owner</span>
+          <p id="resOwner" class="mt-1 font-mono text-slate-800">—</p>
+        </div>
+        <div>
+          <span class="text-slate-400 block">Found By</span>
+          <p id="resVerifier" class="mt-1 font-mono text-slate-800">—</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Sidebar + Active Ledger Table Layout -->
+    <div class="flex flex-col lg:flex-row gap-6 items-start">
+
+      <!-- Left Sidebar -->
+      <aside class="w-full lg:w-64 shrink-0 bg-white rounded-2xl border border-slate-200 shadow-sm p-3 space-y-1.5">
+        <div class="px-3 py-2 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+          Custody Stages
+        </div>
+
+        <button id="tab-Lost" onclick="selectStage('Lost')" class="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-semibold bg-amber-50 text-amber-900 border border-amber-200 transition">
+          <span class="flex items-center gap-2.5">
+            <span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span>
+            <span>Lost Items</span>
+          </span>
+          <span id="sideCountLost" class="text-xs font-bold px-2 py-0.5 rounded-full bg-amber-200/80 text-amber-900">0</span>
+        </button>
+
+        <button id="tab-Found" onclick="selectStage('Found')" class="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-50 border border-transparent transition">
+          <span class="flex items-center gap-2.5">
+            <span class="w-2.5 h-2.5 rounded-full bg-sky-500"></span>
+            <span>Found Items</span>
+          </span>
+          <span id="sideCountFound" class="text-xs font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700">0</span>
+        </button>
+
+        <button id="tab-Received" onclick="selectStage('Received')" class="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-50 border border-transparent transition">
+          <span class="flex items-center gap-2.5">
+            <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
+            <span>Received Items</span>
+          </span>
+          <span id="sideCountReceived" class="text-xs font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700">0</span>
+        </button>
+
+        <div class="pt-2 mt-2 border-t border-slate-100">
+          <button onclick="refreshLedger()" class="w-full text-center text-xs font-semibold text-indigo-600 hover:bg-indigo-50 py-2 rounded-lg transition">
+            ↻ Refresh Blockchain Data
+          </button>
+        </div>
+      </aside>
+
+      <!-- Right Content Panel -->
+      <section class="flex-1 w-full bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div id="panelHeader" class="px-6 py-4 bg-amber-50/60 border-b border-slate-200 flex items-center justify-between">
+          <div>
+            <h2 id="panelTitle" class="text-base font-bold text-slate-900">Lost Items</h2>
+            <p id="panelSubtitle" class="text-xs text-slate-500">Actively missing items. Any user who finds one can click "Mark as Found".</p>
+          </div>
+          <span id="panelBadge" class="text-xs font-bold px-2.5 py-1 rounded-full bg-amber-100 text-amber-800">0 items</span>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead id="ledgerHead">
+              <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                <th class="py-3 px-6">Item ID</th>
+                <th class="py-3 px-6">Item & Photo</th>
+                <th class="py-3 px-6">Reported Owner</th>
+                <th class="py-3 px-6">Status</th>
+                <th class="py-3 px-6 text-right">Action</th>
+              </tr>
+            </thead>
+            <tbody id="ledgerBody" class="divide-y divide-slate-100 text-sm">
+              <tr>
+                <td colspan="5" class="py-10 text-center text-xs text-slate-400">Loading blockchain records...</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+    </div>
+  </main>
+
+  <!-- Image Lightbox Modal -->
+  <div id="imageModal" onclick="this.classList.add('hidden')" class="hidden fixed inset-0 z-50 bg-slate-950/80 flex items-center justify-center p-4 cursor-zoom-out">
+    <img id="modalImg" src="" alt="Full Item Preview" class="max-h-[85vh] max-w-[90vw] rounded-2xl shadow-2xl border border-white/20" />
+  </div>
+
+  <div id="toast" class="hidden"></div>
+  <script src="app.js"></script>
+  <script>
+    let activeStage = "Lost";
+    let groupedItems = { Lost: [], Found: [], Received: [] };
+
+    function openImageModal(src) {
+      document.getElementById("modalImg").src = src;
+      document.getElementById("imageModal").classList.remove("hidden");
+    }
+
+    function renderItemCell(rawDesc) {
+      const { text, image } = parseItemPayload(rawDesc);
+      const thumb = image
+        ? `<img src="${image}" onclick="openImageModal('${image}')" title="Click to enlarge" alt="Item" class="w-11 h-11 rounded-lg object-cover border border-slate-200 shrink-0 cursor-zoom-in hover:opacity-90 transition" />`
+        : `<div class="w-11 h-11 rounded-lg bg-slate-100 border border-slate-200 flex items-center justify-center text-[10px] font-medium text-slate-400 shrink-0">No img</div>`;
+
+      return `
+        <div class="flex items-center gap-3">
+          ${thumb}
+          <span class="text-slate-700">${text}</span>
+        </div>
+      `;
+    }
+
+    function renderStageBadge(stage) {
+      if (stage === "Lost") {
+        return `<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-800"><span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>Lost</span>`;
+      }
+      if (stage === "Found") {
+        return `<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-sky-100 text-sky-800"><span class="w-1.5 h-1.5 rounded-full bg-sky-500"></span>Found</span>`;
+      }
+      return `<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>Received</span>`;
+    }
+
+    function selectStage(stage) {
+      activeStage = stage;
+
+      const tabStyles = {
+        Lost: "w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-semibold bg-amber-50 text-amber-900 border border-amber-200 transition",
+        Found: "w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-semibold bg-sky-50 text-sky-900 border border-sky-200 transition",
+        Received: "w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-semibold bg-emerald-50 text-emerald-900 border border-emerald-200 transition"
+      };
+      const defaultStyle = "w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-50 border border-transparent transition";
+
+      ["Lost", "Found", "Received"].forEach(s => {
+        document.getElementById(`tab-${s}`).className = (s === stage) ? tabStyles[s] : defaultStyle;
+      });
+
+      renderActiveStageTable();
+    }
+
+    function renderActiveStageTable() {
+      const panelHeader = document.getElementById("panelHeader");
+      const panelTitle = document.getElementById("panelTitle");
+      const panelSubtitle = document.getElementById("panelSubtitle");
+      const panelBadge = document.getElementById("panelBadge");
+      const ledgerHead = document.getElementById("ledgerHead");
+      const ledgerBody = document.getElementById("ledgerBody");
+
+      const list = groupedItems[activeStage] || [];
+      panelBadge.textContent = `${list.length} item${list.length === 1 ? "" : "s"}`;
+
+      if (activeStage === "Lost") {
+        panelHeader.className = "px-6 py-4 bg-amber-50/60 border-b border-slate-200 flex items-center justify-between";
+        panelTitle.textContent = "Lost Items";
+        panelSubtitle.textContent = 'Actively missing items. Any user who finds one can click "Mark as Found".';
+        panelBadge.className = "text-xs font-bold px-2.5 py-1 rounded-full bg-amber-100 text-amber-800";
+
+        ledgerHead.innerHTML = `
+          <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+            <th class="py-3 px-6">Item ID</th>
+            <th class="py-3 px-6">Item & Photo</th>
+            <th class="py-3 px-6">Reported Owner</th>
+            <th class="py-3 px-6">Status</th>
+            <th class="py-3 px-6 text-right">Action</th>
+          </tr>
+        `;
+
+        if (list.length === 0) {
+          ledgerBody.innerHTML = `<tr><td colspan="5" class="py-10 text-center text-xs text-slate-400">No lost items currently reported.</td></tr>`;
+          return;
+        }
+
+        ledgerBody.innerHTML = list.map(item => {
+          const isOwner = currentAccount && item.owner.toLowerCase() === currentAccount.toLowerCase();
+          const actionHTML = isOwner
+            ? `<span class="text-xs text-slate-400">Your Report</span>`
+            : `<button onclick="markItemAsFound(${item.id})" class="bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold px-3 py-1.5 rounded-lg transition">Mark as Found</button>`;
+
+          return `
+            <tr class="hover:bg-amber-50/40 transition">
+              <td class="py-3.5 px-6 font-mono font-semibold text-slate-900">#${item.id}</td>
+              <td class="py-3.5 px-6">${renderItemCell(item.description)}</td>
+              <td class="py-3.5 px-6 font-mono text-xs text-slate-600">${shortAddr(item.owner)}</td>
+              <td class="py-3.5 px-6">${renderStageBadge("Lost")}</td>
+              <td class="py-3.5 px-6 text-right">${actionHTML}</td>
+            </tr>
+          `;
+        }).join("");
+
+      } else if (activeStage === "Found") {
+        panelHeader.className = "px-6 py-4 bg-sky-50/60 border-b border-slate-200 flex items-center justify-between";
+        panelTitle.textContent = "Found Items (Awaiting Owner Pickup)";
+        panelSubtitle.innerHTML = 'Located by a finder and ready for the original owner to claim on <a href="claim.html" class="underline font-semibold text-sky-700">My Items & Claim</a>.';
+        panelBadge.className = "text-xs font-bold px-2.5 py-1 rounded-full bg-sky-100 text-sky-800";
+
+        ledgerHead.innerHTML = `
+          <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+            <th class="py-3 px-6">Item ID</th>
+            <th class="py-3 px-6">Item & Photo</th>
+            <th class="py-3 px-6">Reported Owner</th>
+            <th class="py-3 px-6">Found By</th>
+            <th class="py-3 px-6 text-right">Status</th>
+          </tr>
+        `;
+
+        if (list.length === 0) {
+          ledgerBody.innerHTML = `<tr><td colspan="5" class="py-10 text-center text-xs text-slate-400">No items currently awaiting pickup.</td></tr>`;
+          return;
+        }
+
+        ledgerBody.innerHTML = list.map(item => `
+          <tr class="hover:bg-sky-50/40 transition">
+            <td class="py-3.5 px-6 font-mono font-semibold text-slate-900">#${item.id}</td>
+            <td class="py-3.5 px-6">${renderItemCell(item.description)}</td>
+            <td class="py-3.5 px-6 font-mono text-xs text-slate-600">${shortAddr(item.owner)}</td>
+            <td class="py-3.5 px-6 font-mono text-xs text-sky-700 font-semibold">${shortAddr(item.finder)}</td>
+            <td class="py-3.5 px-6 text-right">${renderStageBadge("Found")}</td>
+          </tr>
+        `).join("");
+
+      } else {
+        panelHeader.className = "px-6 py-4 bg-emerald-50/60 border-b border-slate-200 flex items-center justify-between";
+        panelTitle.textContent = "Received Items";
+        panelSubtitle.textContent = "Completed handoffs confirmed as received by the original owner.";
+        panelBadge.className = "text-xs font-bold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800";
+
+        ledgerHead.innerHTML = `
+          <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+            <th class="py-3 px-6">Item ID</th>
+            <th class="py-3 px-6">Item & Photo</th>
+            <th class="py-3 px-6">Owner</th>
+            <th class="py-3 px-6">Found By</th>
+            <th class="py-3 px-6 text-right">Status</th>
+          </tr>
+        `;
+
+        if (list.length === 0) {
+          ledgerBody.innerHTML = `<tr><td colspan="5" class="py-10 text-center text-xs text-slate-400">No items marked as received yet.</td></tr>`;
+          return;
+        }
+
+        ledgerBody.innerHTML = list.map(item => `
+          <tr class="hover:bg-emerald-50/40 transition">
+            <td class="py-3.5 px-6 font-mono font-semibold text-slate-900">#${item.id}</td>
+            <td class="py-3.5 px-6">${renderItemCell(item.description)}</td>
+            <td class="py-3.5 px-6 font-mono text-xs text-slate-600">${shortAddr(item.owner)}</td>
+            <td class="py-3.5 px-6 font-mono text-xs text-slate-600">${shortAddr(item.finder)}</td>
+            <td class="py-3.5 px-6 text-right">${renderStageBadge("Received")}</td>
+          </tr>
+        `).join("");
+      }
+    }
+
+    async function onBlockchainReady() { await refreshLedger(); }
+    async function onWalletConnected() { await refreshLedger(); }
+
+    async function checkStatus() {
+      const reader = readContract || contract;
+      if (!reader) return showToast("Blockchain not connected.", true);
+      const id = document.getElementById("lookupItemId").value;
+      if (!id) return showToast("Enter an Item ID to search.", true);
+
+      try {
+        const item = await reader.getItemStatus(id);
+        const mappedStage = item.statusText === "Returned" ? "Received" : item.statusText;
+        const { text, image } = parseItemPayload(item.description);
+
+        document.getElementById("lookupResult").classList.remove("hidden");
+        document.getElementById("resTitle").textContent = `Item #${item.id.toString()}`;
+        document.getElementById("resDescWrap").innerHTML = `
+          ${image ? `<img src="${image}" onclick="openImageModal('${image}')" class="w-10 h-10 rounded-lg object-cover border border-slate-200 cursor-zoom-in shrink-0" />` : ""}
+          <span class="font-medium text-slate-700">${text}</span>
+        `;
+        document.getElementById("resOwner").textContent = shortAddr(item.owner);
+        document.getElementById("resVerifier").textContent = shortAddr(item.finder);
+        document.getElementById("resStatusBadge").innerHTML = renderStageBadge(mappedStage);
+      } catch (err) {
+        showToast(err.reason || "Item ID not found on-chain.", true);
+      }
+    }
+
+    async function markItemAsFound(itemId) {
+      if (!contract) return showToast("Connect your wallet first.", true);
+      try {
+        showToast(`Confirm marking Item #${itemId} as found in MetaMask...`);
+        const tx = await contract.markFound(itemId);
+        await tx.wait();
+        showToast(`Item #${itemId} moved to Found!`);
+        await refreshLedger();
+      } catch (err) {
+        showToast(err.reason || err.message || "Failed to mark item as found.", true);
+      }
+    }
+
+    async function refreshLedger() {
+      const rProv = readProvider || provider;
+      const rCont = readContract || contract;
+      if (!rProv || !rCont) return;
+
+      document.getElementById("ledgerBody").innerHTML = `<tr><td colspan="5" class="py-10 text-center text-xs text-slate-400">Scanning blockchain records...</td></tr>`;
+
+      try {
+        const latestBlock = await rProv.getBlockNumber();
+        const foundIds = new Set();
+
+        for (let b = 1; b <= latestBlock; b++) {
+          const block = await rProv.getBlock(b);
+          if (!block || !block.transactions) continue;
+
+          for (const txHash of block.transactions) {
+            const tx = await rProv.getTransaction(txHash);
+            if (tx && tx.to && tx.to.toLowerCase() === CONTRACT_ADDRESS.toLowerCase()) {
+              const receipt = await rProv.getTransactionReceipt(txHash);
+              if (!receipt || receipt.status === 0) continue;
+
+              try {
+                const parsed = rCont.interface.parseTransaction({ data: tx.data });
+                if (parsed && parsed.name === "reportLostItem") {
+                  foundIds.add(parsed.args[0].toString());
+                }
+              } catch (e) {}
+            }
+          }
+        }
+
+        groupedItems = { Lost: [], Found: [], Received: [] };
+
+        for (const id of [...foundIds].reverse()) {
+          try {
+            const item = await rCont.getItemStatus(id);
+            const record = {
+              id: item.id.toString(),
+              description: item.description,
+              owner: item.owner,
+              finder: item.finder
+            };
+
+            if (item.statusText === "Lost") groupedItems.Lost.push(record);
+            else if (item.statusText === "Found") groupedItems.Found.push(record);
+            else if (item.statusText === "Returned") groupedItems.Received.push(record);
+          } catch (itemErr) {
+            console.warn(`Skipping ID ${id}:`, itemErr);
+          }
+        }
+
+        document.getElementById("statLost").textContent = groupedItems.Lost.length;
+        document.getElementById("statFound").textContent = groupedItems.Found.length;
+        document.getElementById("statReceived").textContent = groupedItems.Received.length;
+
+        document.getElementById("sideCountLost").textContent = groupedItems.Lost.length;
+        document.getElementById("sideCountFound").textContent = groupedItems.Found.length;
+        document.getElementById("sideCountReceived").textContent = groupedItems.Received.length;
+
+        renderActiveStageTable();
+      } catch (err) {
+        console.error("Ledger sync error:", err);
+        showToast(err.reason || err.message || "Error loading ledger.", true);
+      }
+    }
+  </script>
+</body>
+</html>

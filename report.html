@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ReclaimChain | Report Lost Item</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/ethers/6.13.4/ethers.umd.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>body { font-family: 'Inter', sans-serif; }</style>
+</head>
+<body class="bg-slate-50 text-slate-900 min-h-screen flex flex-col">
+
+  <!-- Navigation -->
+  <header class="bg-white/90 backdrop-blur border-b border-slate-200 sticky top-0 z-40">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
+      <a href="index.html" class="flex items-center gap-2.5">
+        <div class="w-8 h-8 rounded-lg bg-indigo-600 flex items-center justify-center text-white font-bold">R</div>
+        <span class="font-bold text-lg tracking-tight">Reclaim<span class="text-indigo-600">Chain</span></span>
+      </a>
+
+      <nav class="hidden md:flex items-center gap-1 text-sm font-medium">
+        <a href="index.html" class="px-3 py-2 rounded-lg text-slate-600 hover:bg-slate-100">Ledger & Lookup</a>
+        <a href="report.html" class="px-3 py-2 rounded-lg bg-indigo-50 text-indigo-700 font-semibold">Report Lost</a>
+        <a href="claim.html" class="px-3 py-2 rounded-lg text-slate-600 hover:bg-slate-100">My Items & Claim</a>
+        <a href="admin.html" class="px-3 py-2 rounded-lg text-slate-600 hover:bg-slate-100">Admin Desk</a>
+      </nav>
+
+      <div class="flex items-center gap-3">
+        <div id="roleBadge" class="hidden"></div>
+        <button onclick="connectWallet()" class="bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold px-4 py-2 rounded-lg shadow-sm transition">
+          <span id="walletBtnText">Connect Wallet</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="max-w-2xl w-full mx-auto px-4 sm:px-6 py-10 flex-1">
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 sm:p-8">
+      <div class="flex items-center justify-between gap-4">
+        <div>
+          <span class="text-xs font-bold uppercase tracking-wider text-indigo-600">Citizen Intake</span>
+          <h1 class="text-2xl font-bold text-slate-900 mt-1">Register Lost Property On-Chain</h1>
+        </div>
+        <div class="bg-indigo-50 border border-indigo-200 rounded-xl px-3.5 py-2 text-right shrink-0">
+          <span class="block text-[10px] font-bold uppercase tracking-wider text-indigo-500">Auto-Calculated ID</span>
+          <span id="nextIdPreview" class="font-mono font-bold text-base text-indigo-900">Calculating...</span>
+        </div>
+      </div>
+
+      <p class="text-xs text-slate-500 mt-2">
+        Your wallet address is recorded as the owner, and the next sequential tracking ID is calculated automatically from the blockchain.
+      </p>
+
+      <div class="mt-6 space-y-5">
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1.5">Item Description & Identifying Marks</label>
+          <textarea id="reportDesc" rows="3" placeholder="e.g. Black Sony WH-1000XM5 Headphones in grey case, serial #9842" class="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"></textarea>
+        </div>
+
+        <!-- Optional Item Photo -->
+        <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
+          <div class="flex items-center justify-between">
+            <label class="block text-xs font-semibold text-slate-700">Item Photo (Optional)</label>
+            <button type="button" id="clearImgBtn" onclick="clearSelectedImage()" class="hidden text-[11px] font-semibold text-rose-600 hover:underline">Remove Photo</button>
+          </div>
+          <input id="reportImageFile" type="file" accept="image/*" onchange="handleImageUpload(event)" class="block w-full text-xs text-slate-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100" />
+          <input id="reportImageUrl" type="url" oninput="handleImageUrlInput(this.value)" placeholder="Or paste an image / IPFS URL (https://...)" class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          <div id="imagePreviewBox" class="hidden pt-1">
+            <img id="imagePreview" src="" alt="Preview" class="h-28 w-28 object-cover rounded-lg border border-slate-300 shadow-sm" />
+          </div>
+        </div>
+
+        <button onclick="reportLost()" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-2.5 px-4 rounded-lg shadow-sm transition">
+          Submit Lost Item Report
+        </button>
+      </div>
+
+      <!-- Receipt Card -->
+      <div id="receiptCard" class="hidden mt-6 p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-900 space-y-1.5">
+        <div class="font-bold text-sm">✓ Lost Item Registered on Blockchain</div>
+        <p id="receiptDetails"></p>
+        <div class="pt-2">
+          <a href="claim.html" class="font-semibold underline text-emerald-800">View in My Items & Claim →</a>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <div id="toast" class="hidden"></div>
+  <script src="app.js"></script>
+  <script>
+    let selectedImageData = "";
+
+    async function handleImageUpload(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      try {
+        selectedImageData = await compressImageToDataURL(file, 120, 0.5);
+        document.getElementById("reportImageUrl").value = "";
+        document.getElementById("imagePreview").src = selectedImageData;
+        document.getElementById("imagePreviewBox").classList.remove("hidden");
+        document.getElementById("clearImgBtn").classList.remove("hidden");
+      } catch (err) {
+        showToast("Could not process image file.", true);
+      }
+    }
+
+    function handleImageUrlInput(url) {
+      selectedImageData = url.trim();
+      const box = document.getElementById("imagePreviewBox");
+      const clearBtn = document.getElementById("clearImgBtn");
+      if (selectedImageData) {
+        document.getElementById("imagePreview").src = selectedImageData;
+        box.classList.remove("hidden");
+        clearBtn.classList.remove("hidden");
+      } else {
+        box.classList.add("hidden");
+        clearBtn.classList.add("hidden");
+      }
+    }
+
+    function clearSelectedImage() {
+      selectedImageData = "";
+      document.getElementById("reportImageFile").value = "";
+      document.getElementById("reportImageUrl").value = "";
+      document.getElementById("imagePreviewBox").classList.add("hidden");
+      document.getElementById("clearImgBtn").classList.add("hidden");
+    }
+
+    async function updateAutoIdBadge() {
+      const badgeEl = document.getElementById("nextIdPreview");
+      try {
+        const nextId = await calculateNextItemId();
+        badgeEl.textContent = `#${nextId}`;
+        return nextId;
+      } catch (err) {
+        badgeEl.textContent = "#101";
+        return 101;
+      }
+    }
+
+    async function onBlockchainReady() { await updateAutoIdBadge(); }
+    async function onWalletConnected() { await updateAutoIdBadge(); }
+
+    window.addEventListener("load", () => {
+      setTimeout(() => {
+        const badgeEl = document.getElementById("nextIdPreview");
+        if (badgeEl && badgeEl.textContent.includes("Calculating")) {
+          updateAutoIdBadge();
+        }
+      }, 800);
+    });
+
+    async function reportLost() {
+      if (!contract) return showToast("Connect your wallet first.", true);
+      const desc = document.getElementById("reportDesc").value.trim();
+      if (!desc) return showToast("Please provide an item description.", true);
+
+      const payload = selectedImageData
+        ? JSON.stringify({ text: desc, image: selectedImageData })
+        : desc;
+
+      try {
+        const autoId = await updateAutoIdBadge();
+        showToast(`Confirm Item #${autoId} in MetaMask...`);
+        const tx = await contract.reportLostItem(autoId, payload);
+        await tx.wait();
+
+        document.getElementById("receiptCard").classList.remove("hidden");
+        document.getElementById("receiptDetails").textContent = `Tracking ID #${autoId} ("${desc}") assigned to ${shortAddr(currentAccount)}.`;
+        document.getElementById("reportDesc").value = "";
+        clearSelectedImage();
+        await updateAutoIdBadge();
+        showToast(`Item #${autoId} registered on-chain!`);
+      } catch (err) {
+        showToast(err.reason || err.message || "Transaction failed.", true);
+      }
+    }
+  </script>
+</body>
+</html>
